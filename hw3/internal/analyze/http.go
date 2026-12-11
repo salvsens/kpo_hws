@@ -9,6 +9,7 @@ import (
 	"net/http"
 
 	"github.com/salvsens/kpo_hws/hw3/internal/api"
+	"github.com/salvsens/kpo_hws/hw3/internal/httpserver"
 )
 
 const (
@@ -49,7 +50,7 @@ func (s *Service) putReport(w http.ResponseWriter, r *http.Request) {
 		writeAnalysisError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, report)
+	httpserver.WriteJSON(w, http.StatusOK, report)
 }
 
 func (s *Service) getReport(w http.ResponseWriter, r *http.Request) {
@@ -67,7 +68,7 @@ func (s *Service) getReport(w http.ResponseWriter, r *http.Request) {
 		writeStorageError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, report)
+	httpserver.WriteJSON(w, http.StatusOK, report)
 }
 
 func (s *Service) listReports(w http.ResponseWriter, r *http.Request) {
@@ -81,7 +82,7 @@ func (s *Service) listReports(w http.ResponseWriter, r *http.Request) {
 		writeStorageError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, reports)
+	httpserver.WriteJSON(w, http.StatusOK, reports)
 }
 
 func readAnalysisRequest(w http.ResponseWriter, r *http.Request) (api.AnalyzeRequest, error) {
@@ -121,7 +122,7 @@ func writeAnalysisError(w http.ResponseWriter, err error) {
 		return
 	}
 	slog.Error("get artifact from Store", "error", err)
-	writeJSON(w, status, response)
+	httpserver.WriteJSON(w, status, response)
 }
 
 func writeStorageError(w http.ResponseWriter, err error) {
@@ -130,13 +131,5 @@ func writeStorageError(w http.ResponseWriter, err error) {
 }
 
 func writeError(w http.ResponseWriter, status int, code, message string) {
-	writeJSON(w, status, api.ErrorResponse{Code: code, Message: message})
-}
-
-func writeJSON(w http.ResponseWriter, status int, value any) {
-	w.Header().Set(contentTypeHeader, "application/json")
-	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(value); err != nil {
-		slog.Error("send JSON response", "error", err)
-	}
+	httpserver.WriteJSON(w, status, api.ErrorResponse{Code: code, Message: message})
 }

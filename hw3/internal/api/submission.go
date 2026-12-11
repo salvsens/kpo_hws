@@ -29,9 +29,10 @@ type Submission struct {
 
 // ErrorResponse contains the code and message of an HTTP error.
 type ErrorResponse struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
-	Service string `json:"service,omitempty"`
+	Code         string `json:"code"`
+	Message      string `json:"message"`
+	Service      string `json:"service,omitempty"`
+	SubmissionID string `json:"submission_id,omitempty"`
 }
 
 // ValidAssignmentID reports whether the ID has the correct assignment ID format.

@@ -1,7 +1,6 @@
 package store
 
 import (
-	"encoding/json"
 	"errors"
 	"io/fs"
 	"log/slog"
@@ -9,6 +8,7 @@ import (
 	"time"
 
 	"github.com/salvsens/kpo_hws/hw3/internal/api"
+	"github.com/salvsens/kpo_hws/hw3/internal/httpserver"
 )
 
 const (
@@ -41,7 +41,7 @@ func (s *Store) getSubmission(w http.ResponseWriter, r *http.Request) {
 		writeStorageError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, entry)
+	httpserver.WriteJSON(w, http.StatusOK, entry)
 }
 
 func (s *Store) getArtifact(w http.ResponseWriter, r *http.Request) {
@@ -77,7 +77,7 @@ func (s *Store) listSubmissions(w http.ResponseWriter, r *http.Request) {
 		writeStorageError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, entries)
+	httpserver.WriteJSON(w, http.StatusOK, entries)
 }
 
 func writeStorageError(w http.ResponseWriter, err error) {
@@ -86,13 +86,5 @@ func writeStorageError(w http.ResponseWriter, err error) {
 }
 
 func writeError(w http.ResponseWriter, status int, code, message string) {
-	writeJSON(w, status, api.ErrorResponse{Code: code, Message: message})
-}
-
-func writeJSON(w http.ResponseWriter, status int, value any) {
-	w.Header().Set(contentTypeHeader, "application/json")
-	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(value); err != nil {
-		slog.Error("send JSON response", "error", err)
-	}
+	httpserver.WriteJSON(w, status, api.ErrorResponse{Code: code, Message: message})
 }

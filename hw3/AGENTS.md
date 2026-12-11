@@ -24,6 +24,8 @@
 - Analyze хранит отчёты в `data/analyze`. Переменная `ANALYZE_DIR` меняет
   этот каталог. Переменная `STORE_URL` задаёт адрес Store. По умолчанию
   Analyze обращается к `http://127.0.0.1:8081`.
+- Gateway использует `STORE_URL` и `ANALYZE_URL`. По умолчанию это
+  `http://127.0.0.1:8081` и `http://127.0.0.1:8082` соответственно.
 - `make test`, `make test-race` и `make cover` запускают проверки тестами.
 - `make fmt` форматирует код. `make lint` запускает golangci-lint v2.
   `make lint-config` проверяет схему `.golangci.yml`.
