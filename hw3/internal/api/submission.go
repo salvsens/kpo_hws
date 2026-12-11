@@ -31,6 +31,7 @@ type Submission struct {
 type ErrorResponse struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
+	Service string `json:"service,omitempty"`
 }
 
 // ValidAssignmentID reports whether the ID has the correct assignment ID format.
