@@ -26,6 +26,9 @@
   Analyze обращается к `http://127.0.0.1:8081`.
 - Gateway использует `STORE_URL` и `ANALYZE_URL`. По умолчанию это
   `http://127.0.0.1:8081` и `http://127.0.0.1:8082` соответственно.
+- `docker compose up --build` собирает и запускает все три сервиса.
+  Gateway доступен на `127.0.0.1:8080`. Переменная `GATEWAY_PORT` меняет
+  порт на хосте. Сдачи и отчёты хранятся в именованных томах Compose.
 - `make test`, `make test-race` и `make cover` запускают проверки тестами.
 - `make fmt` форматирует код. `make lint` запускает golangci-lint v2.
   `make lint-config` проверяет схему `.golangci.yml`.
