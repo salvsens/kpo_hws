@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Отчёт о проверке · ВышBuild</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font: 16px/1.5 Inter, system-ui, sans-serif;
+      color: #192437;
+      background: #f0f3f8;
+      --muted: #526179;
+      --line: #dce3ee;
+      --accent: #28479f;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: clamp(24px, 6vw, 72px) 16px; }
+    .report {
+      max-width: 760px;
+      margin: 0 auto;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      box-shadow: 0 12px 32px rgb(23 39 68 / 8%);
+      overflow: hidden;
+    }
+    header, section, footer { padding: clamp(20px, 5vw, 40px); }
+    header { background: #f9fbfe; }
+    .brand { margin: 0 0 12px; color: var(--accent); font-weight: 750; }
+    h1 { margin: 0; font-size: clamp(1.7rem, 5vw, 2.5rem); line-height: 1.15; }
+    h2 { margin: 0 0 14px; font-size: 1.125rem; }
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: .45em;
+      border-radius: 999px;
+      padding: .25em .7em;
+      font-size: .8125rem;
+      font-weight: 700;
+      line-height: 1.5;
+    }
+    .status::before { content: ""; width: .44em; height: .44em; border-radius: 50%; background: currentColor; }
+    .status--passed { color: #146345; background: #e4f6ed; }
+    .status--failed { color: #a3253b; background: #fce9ee; }
+    .overall { margin: 16px 0 0; }
+    .metadata {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+      gap: 16px 24px;
+      border-top: 1px solid var(--line);
+      margin: 24px 0 0;
+      padding-top: 20px;
+    }
+    dt { color: var(--muted); font-size: .8125rem; }
+    dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+    code { font: .9em/1.5 "IBM Plex Mono", ui-monospace, monospace; overflow-wrap: anywhere; }
+    .checks { list-style: none; margin: 0; padding: 0; }
+    .checks li { padding: 14px 0; border-top: 1px solid var(--line); }
+    .check-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; justify-content: space-between; }
+    .check-heading code { font-weight: 700; }
+    .checks p { color: var(--muted); margin: 6px 0 0; overflow-wrap: anywhere; }
+    footer { border-top: 1px solid var(--line); padding-block: 16px; }
+    a { color: var(--accent); font-weight: 650; text-underline-offset: .2em; }
+    a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+  </style>
+</head>
+<body>
+  <main class="report">
+    <header>
+      <p class="brand">ВышBuild</p>
+      <h1>Отчёт о проверке</h1>
+      <p class="overall">
+        {{if .Report.Success}}<span class="status status--passed">Проверка пройдена</span>
+        {{else}}<span class="status status--failed">Проверка не пройдена</span>{{end}}
+      </p>
+      <dl class="metadata">
+        <div><dt>Студент</dt><dd>{{.Submission.Student}}</dd></div>
+        <div><dt>Задание</dt><dd><code>{{.Submission.AssignmentID}}</code></dd></div>
+        <div><dt>Время проверки</dt><dd><time datetime="{{.CheckedAt}}">{{.TimeLabel}}</time></dd></div>
+        <div><dt>ID сдачи</dt><dd><code>{{.Submission.SubmissionID}}</code></dd></div>
+      </dl>
+    </header>
+    <section aria-labelledby="checks-title">
+      <h2 id="checks-title">Проверки</h2>
+      <ul class="checks">
+        {{range .Report.Checks}}
+        <li>
+          <div class="check-heading">
+            <code>{{.ID}}</code>
+            {{if .Success}}<span class="status status--passed">Пройдена</span>
+            {{else}}<span class="status status--failed">Не пройдена</span>{{end}}
+          </div>
+          <p>{{.Message}}</p>
+        </li>
+        {{end}}
+      </ul>
+    </section>
+    <footer><a href="{{.ReportURL}}">Открыть JSON отчёта</a></footer>
+  </main>
+</body>
+</html>

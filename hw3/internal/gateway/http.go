@@ -15,6 +15,8 @@ const (
 	submissionIDKey = "submission_id"
 	// invalidRequestCode identifies an invalid client request.
 	invalidRequestCode = "invalid_request"
+	// invalidSubmissionIDMessage tells the client that the submission ID has an incorrect format.
+	invalidSubmissionIDMessage = "The submission ID has an incorrect format."
 )
 
 // RegisterRoutes adds the public Gateway routes to mux.
@@ -22,6 +24,7 @@ func (g *Gateway) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /submissions", g.postSubmission)
 	mux.HandleFunc("POST /submissions/{submission_id}/analyze", g.retryAnalysis)
 	mux.HandleFunc("GET /submissions/{submission_id}/report", g.readReport)
+	mux.HandleFunc("GET /submissions/{submission_id}/report/view", g.readReportView)
 	mux.HandleFunc("GET /assignments/{assignment_id}/reports", g.readSummary)
 }
 
@@ -47,7 +50,7 @@ func (g *Gateway) postSubmission(w http.ResponseWriter, r *http.Request) {
 func (g *Gateway) retryAnalysis(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue(submissionIDKey)
 	if !api.ValidResourceID(id) {
-		writeError(w, http.StatusBadRequest, invalidRequestCode, "The submission ID has an incorrect format.")
+		writeError(w, http.StatusBadRequest, invalidRequestCode, invalidSubmissionIDMessage)
 		return
 	}
 	submission, err := g.getSubmission(r.Context(), id)
@@ -77,7 +80,7 @@ func (g *Gateway) sendAnalysis(w http.ResponseWriter, r *http.Request, submissio
 func (g *Gateway) readReport(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue(submissionIDKey)
 	if !api.ValidResourceID(id) {
-		writeError(w, http.StatusBadRequest, invalidRequestCode, "The submission ID has an incorrect format.")
+		writeError(w, http.StatusBadRequest, invalidRequestCode, invalidSubmissionIDMessage)
 		return
 	}
 	report, err := g.getReport(r.Context(), id)

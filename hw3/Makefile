@@ -4,6 +4,12 @@
 
 SERVICE ?= gateway
 GOLANGCI_LINT ?= golangci-lint
+PYTHON ?= python3
+DEMO_PROJECT ?= vysbuild-demo
+DEMO_PORT ?= 8083
+
+DEMO_COMPOSE = GATEWAY_PORT="$(DEMO_PORT)" docker compose -p "$(DEMO_PROJECT)"
+DEMO_RUN = $(PYTHON) scripts/demo.py --project "$(DEMO_PROJECT)" --port "$(DEMO_PORT)"
 
 ## help: показать команды
 .PHONY: help
@@ -14,6 +20,31 @@ help:
 .PHONY: run
 run:
 	go run ./cmd/$(SERVICE)
+
+## demo: показать зелёный и красный отчёты, отказ Analyze и повтор анализа
+.PHONY: demo
+demo: demo-up
+	$(DEMO_RUN) all
+
+## demo-reports: показать два отчёта, ссылки на карточки и сводку
+.PHONY: demo-reports
+demo-reports: demo-up
+	$(DEMO_RUN) reports
+
+## demo-recovery: показать отказ Analyze и восстановление отчёта по ID
+.PHONY: demo-recovery
+demo-recovery: demo-up
+	$(DEMO_RUN) recovery
+
+## demo-up: запустить демонстрационный проект Compose на порту DEMO_PORT (8083)
+.PHONY: demo-up
+demo-up:
+	$(DEMO_COMPOSE) up --build --wait --wait-timeout 60
+
+## demo-down: остановить демонстрационный проект с сохранением томов
+.PHONY: demo-down
+demo-down:
+	$(DEMO_COMPOSE) down
 
 ## build: собрать gateway, store и analyze в bin/
 .PHONY: build

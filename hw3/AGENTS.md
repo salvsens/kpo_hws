@@ -29,6 +29,13 @@
 - `docker compose up --build` собирает и запускает все три сервиса.
   Gateway доступен на `127.0.0.1:8080`. Переменная `GATEWAY_PORT` меняет
   порт на хосте. Сдачи и отчёты хранятся в именованных томах Compose.
+- Публичный контракт описан в [OpenAPI](docs/openapi.yaml). Поле `view_url`
+  в ответе Gateway ведёт на HTML-карточку отчёта.
+- `make demo` запускает отдельный проект Compose и показывает оба статуса
+  отчёта, сводку и повтор анализа после отказа Analyze. Нужен Python 3.
+  `make demo-reports` и `make demo-recovery` запускают сценарии по отдельности.
+  Порт `8083` можно изменить через `DEMO_PORT`. Команда `make demo-down`
+  останавливает демонстрационный проект и сохраняет его тома.
 - `make test`, `make test-race` и `make cover` запускают проверки тестами.
 - `make fmt` форматирует код. `make lint` запускает golangci-lint v2.
   `make lint-config` проверяет схему `.golangci.yml`.
