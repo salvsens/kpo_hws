@@ -1,0 +1,471 @@
+openapi: 3.0.3
+info:
+  title: ВышBuild
+  version: 1.0.0
+  description: Публичный API для сдачи исходников и просмотра результатов проверки.
+servers:
+  - url: http://127.0.0.1:{port}
+    variables:
+      port:
+        default: '8080'
+        description: Порт Gateway. В Docker Compose его задаёт GATEWAY_PORT.
+tags:
+  - name: Сдачи
+    description: Загрузка артефакта и повтор анализа.
+  - name: Отчёты
+    description: Отчёт, карточка и сводка.
+paths:
+  /submissions:
+    post:
+      tags: [Сдачи]
+      operationId: createSubmission
+      summary: Отправить работу и получить отчёт
+      description: >-
+        Gateway сохраняет сдачу в Store и ждёт результата Analyze.
+        Если Store не подтвердил запись, проверьте сводку перед повторной загрузкой.
+        Если ошибка содержит submission_id, по нему можно повторить анализ.
+      requestBody:
+        required: true
+        description: >-
+          Передайте имя или ID студента, ID задания и один файл.
+          Максимальный размер multipart-запроса составляет 21 МиБ (22 020 096 байт).
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [student, assignment_id, file]
+              additionalProperties: false
+              properties:
+                student:
+                  type: string
+                  description: Имя или ID в UTF-8. После удаления пробелов по краям требуется от 1 до 120 символов.
+                  example: Анна Смирнова
+                assignment_id:
+                  $ref: '#/components/schemas/AssignmentID'
+                file:
+                  type: string
+                  format: binary
+                  description: >-
+                    ZIP с исходниками Go-проекта. Максимум 20 МиБ (20 971 520 байт).
+                    Пустой файл и повреждённый архив дают красный отчёт.
+      responses:
+        '201':
+          description: Сдача и отчёт сохранены. Статус отчёта может быть passed или failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmissionResult'
+              examples:
+                passed:
+                  $ref: '#/components/examples/PassedSubmission'
+                failed:
+                  $ref: '#/components/examples/FailedSubmission'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '500':
+          $ref: '#/components/responses/GatewayError'
+        '502':
+          $ref: '#/components/responses/UpstreamError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/ServiceTimeout'
+  /submissions/{submission_id}/analyze:
+    parameters:
+      - $ref: '#/components/parameters/SubmissionID'
+    post:
+      tags: [Сдачи]
+      operationId: retryAnalysis
+      summary: Повторить анализ сохранённой сдачи
+      description: Gateway получает метаданные сдачи и запрашивает отчёт у Analyze. Готовый отчёт возвращается с исходным checked_at.
+      responses:
+        '200':
+          description: Отчёт доступен по ID сдачи.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmissionResult'
+              examples:
+                passed:
+                  $ref: '#/components/examples/PassedSubmission'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '404':
+          $ref: '#/components/responses/SubmissionNotFound'
+        '500':
+          $ref: '#/components/responses/GatewayError'
+        '502':
+          $ref: '#/components/responses/UpstreamError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/ServiceTimeout'
+  /submissions/{submission_id}/report:
+    parameters:
+      - $ref: '#/components/parameters/SubmissionID'
+    get:
+      tags: [Отчёты]
+      operationId: getReport
+      summary: Получить JSON-отчёт по ID сдачи
+      responses:
+        '200':
+          description: Сохранённый отчёт.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuildReport'
+              example:
+                submission_id: 'fedcba9876543210fedcba9876543210'
+                assignment_id: hw3
+                checked_at: '2026-12-11T12:05:01Z'
+                status: failed
+                success: false
+                checks:
+                  - {id: zip_readable, success: true, message: The ZIP directory is valid.}
+                  - {id: go_module, success: false, message: The archive has no go.mod in the project root.}
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '404':
+          $ref: '#/components/responses/ReportNotFound'
+        '502':
+          $ref: '#/components/responses/UpstreamError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/ServiceTimeout'
+  /assignments/{assignment_id}/reports:
+    parameters:
+      - $ref: '#/components/parameters/AssignmentID'
+    get:
+      tags: [Отчёты]
+      operationId: getAssignmentReports
+      summary: Получить сводку по заданию
+      description: >-
+        Сводка включает сохранённые сдачи без отчёта. Порядок идёт от новых к старым.
+        При одинаковом времени записи сортируются по возрастанию ID сдачи.
+        Для задания без сдач возвращаются нулевые счётчики и пустой массив.
+      responses:
+        '200':
+          description: Сводка по заданию.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignmentReports'
+              example:
+                assignment_id: hw3
+                counts: {total: 1, passed: 0, failed: 0, report_missing: 1}
+                submissions:
+                  - submission:
+                      submission_id: '0123456789abcdef0123456789abcdef'
+                      student: Анна Смирнова
+                      assignment_id: hw3
+                      submitted_at: '2026-12-11T12:07:00Z'
+                      artifact_id: '00112233445566778899aabbccddeeff'
+                    status: report_missing
+                    success: null
+                    report_url: null
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '502':
+          $ref: '#/components/responses/UpstreamError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/ServiceTimeout'
+  /submissions/{submission_id}/report/view:
+    parameters:
+      - $ref: '#/components/parameters/SubmissionID'
+    get:
+      tags: [Отчёты]
+      operationId: getReportView
+      summary: Открыть карточку отчёта
+      description: Карточка показывает студента, задание, время и результаты всех выполненных проверок.
+      responses:
+        '200':
+          description: HTML-страница с отчётом.
+          content:
+            text/html:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '404':
+          $ref: '#/components/responses/ReportNotFound'
+        '500':
+          $ref: '#/components/responses/GatewayError'
+        '502':
+          $ref: '#/components/responses/UpstreamError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/ServiceTimeout'
+components:
+  parameters:
+    SubmissionID:
+      name: submission_id
+      in: path
+      required: true
+      description: ID из ответа на загрузку или из сводки.
+      schema:
+        $ref: '#/components/schemas/ResourceID'
+    AssignmentID:
+      name: assignment_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/AssignmentID'
+  schemas:
+    ResourceID:
+      type: string
+      pattern: '^[0-9a-f]{32}$'
+      example: '0123456789abcdef0123456789abcdef'
+    AssignmentID:
+      type: string
+      pattern: '^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$'
+      example: hw3
+    Submission:
+      type: object
+      required: [submission_id, student, assignment_id, submitted_at, artifact_id]
+      properties:
+        submission_id:
+          $ref: '#/components/schemas/ResourceID'
+        student:
+          type: string
+          minLength: 1
+          maxLength: 120
+        assignment_id:
+          $ref: '#/components/schemas/AssignmentID'
+        submitted_at:
+          type: string
+          format: date-time
+          description: Время сохранения сдачи в UTC.
+        artifact_id:
+          $ref: '#/components/schemas/ResourceID'
+    CheckResult:
+      type: object
+      required: [id, success, message]
+      properties:
+        id:
+          type: string
+          enum: [zip_readable, go_module, go_source]
+        success:
+          type: boolean
+        message:
+          type: string
+          minLength: 1
+          description: Результат проверки или причина отказа.
+    BuildReport:
+      type: object
+      required: [submission_id, assignment_id, checked_at, status, success, checks]
+      properties:
+        submission_id:
+          $ref: '#/components/schemas/ResourceID'
+        assignment_id:
+          $ref: '#/components/schemas/AssignmentID'
+        checked_at:
+          type: string
+          format: date-time
+          description: Время проверки в UTC.
+        status:
+          type: string
+          enum: [passed, failed]
+        success:
+          type: boolean
+          description: Истина, если выполнены все правила.
+        checks:
+          type: array
+          minItems: 1
+          description: Выполненные проверки в порядке запуска. Анализ завершается на первом нарушенном правиле.
+          items:
+            $ref: '#/components/schemas/CheckResult'
+    SubmissionResult:
+      type: object
+      required: [submission, report, view_url]
+      properties:
+        submission:
+          $ref: '#/components/schemas/Submission'
+        report:
+          $ref: '#/components/schemas/BuildReport'
+        view_url:
+          type: string
+          description: Путь к HTML-карточке на том же Gateway.
+          example: /submissions/0123456789abcdef0123456789abcdef/report/view
+    AssignmentReports:
+      type: object
+      required: [assignment_id, counts, submissions]
+      properties:
+        assignment_id:
+          $ref: '#/components/schemas/AssignmentID'
+        counts:
+          $ref: '#/components/schemas/ReportCounts'
+        submissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/SubmissionReport'
+    ReportCounts:
+      type: object
+      required: [total, passed, failed, report_missing]
+      properties:
+        total: {type: integer, minimum: 0}
+        passed: {type: integer, minimum: 0}
+        failed: {type: integer, minimum: 0}
+        report_missing: {type: integer, minimum: 0}
+    SubmissionReport:
+      type: object
+      required: [submission, status, success, report_url]
+      properties:
+        submission:
+          $ref: '#/components/schemas/Submission'
+        status:
+          type: string
+          enum: [passed, failed, report_missing]
+        success:
+          type: boolean
+          nullable: true
+          description: Для report_missing возвращается null.
+        report_url:
+          type: string
+          nullable: true
+          description: Путь к JSON-отчёту. Для report_missing возвращается null.
+          example: /submissions/0123456789abcdef0123456789abcdef/report
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum: [invalid_request, payload_too_large, submission_not_found, report_not_found, gateway_error, upstream_error, service_unavailable, service_timeout]
+        message:
+          type: string
+          minLength: 1
+        service:
+          type: string
+          enum: [store, analyze]
+          description: Сервис, вызвавший ошибку зависимости.
+        submission_id:
+          $ref: '#/components/schemas/ResourceID'
+  responses:
+    InvalidRequest:
+      description: Некорректный ID, multipart-запрос или поле формы.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: invalid_request
+            message: The submission ID has an incorrect format.
+    PayloadTooLarge:
+      description: Превышен лимит файла или всего запроса.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: payload_too_large
+            message: The file or request exceeds the upload limit.
+    SubmissionNotFound:
+      description: Сдача с таким ID отсутствует.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: submission_not_found
+            message: The submission does not exist.
+    ReportNotFound:
+      description: Сохранённый отчёт по этой сдаче отсутствует.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: report_not_found
+            message: The submission has no build report.
+    GatewayError:
+      description: Ошибка обработки запроса в Gateway.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UpstreamError:
+      description: Зависимость вернула ответ, который нарушает контракт.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: upstream_error
+            message: Service analyze sent an unexpected response.
+            service: analyze
+    ServiceUnavailable:
+      description: Сервис недоступен. Если загрузка подтверждена перед ошибкой анализа, ответ содержит ID сдачи.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            store:
+              summary: Store недоступен при загрузке
+              value:
+                code: service_unavailable
+                message: Store did not confirm the save. Check the assignment summary before uploading again.
+                service: store
+            analyze:
+              summary: Analyze недоступен после сохранения сдачи
+              value:
+                code: service_unavailable
+                message: The submission is saved. Check the report or retry the analysis by ID.
+                service: analyze
+                submission_id: '0123456789abcdef0123456789abcdef'
+    ServiceTimeout:
+      description: Истекло время ожидания зависимости. Если факт сохранения сдачи известен, ответ содержит её ID.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: service_timeout
+            message: Service analyze did not respond in time.
+            service: analyze
+  examples:
+    PassedSubmission:
+      summary: ZIP с Go-проектом прошёл проверку
+      value:
+        submission:
+          submission_id: '0123456789abcdef0123456789abcdef'
+          student: Анна Смирнова
+          assignment_id: hw3
+          submitted_at: '2026-12-11T12:04:00Z'
+          artifact_id: '11223344556677889900aabbccddeeff'
+        report:
+          submission_id: '0123456789abcdef0123456789abcdef'
+          assignment_id: hw3
+          checked_at: '2026-12-11T12:04:01Z'
+          status: passed
+          success: true
+          checks:
+            - {id: zip_readable, success: true, message: The ZIP directory is valid.}
+            - {id: go_module, success: true, message: The project root contains go.mod.}
+            - {id: go_source, success: true, message: The project contains a Go source file.}
+        view_url: /submissions/0123456789abcdef0123456789abcdef/report/view
+    FailedSubmission:
+      summary: Архив содержит только README
+      value:
+        submission:
+          submission_id: 'fedcba9876543210fedcba9876543210'
+          student: Анна Смирнова
+          assignment_id: hw3
+          submitted_at: '2026-12-11T12:05:00Z'
+          artifact_id: '00112233445566778899aabbccddeeff'
+        report:
+          submission_id: 'fedcba9876543210fedcba9876543210'
+          assignment_id: hw3
+          checked_at: '2026-12-11T12:05:01Z'
+          status: failed
+          success: false
+          checks:
+            - {id: zip_readable, success: true, message: The ZIP directory is valid.}
+            - {id: go_module, success: false, message: The archive has no go.mod in the project root.}
+        view_url: /submissions/fedcba9876543210fedcba9876543210/report/view
