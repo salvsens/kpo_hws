@@ -1,0 +1,7 @@
+.git
+.idea
+bin/
+data/
+*.out
+*.pdf
+.DS_Store
