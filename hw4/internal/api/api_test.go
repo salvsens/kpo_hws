@@ -253,3 +253,17 @@ func TestParseUUID(t *testing.T) {
 		})
 	}
 }
+
+func TestNewUUID(t *testing.T) {
+	t.Parallel()
+
+	first := api.NewUUID()
+	second := api.NewUUID()
+
+	if _, err := api.ParseUUID(first); err != nil {
+		t.Fatalf("ParseUUID(NewUUID()) error = %v", err)
+	}
+	if first == second {
+		t.Errorf("NewUUID() produced duplicate value %q", first)
+	}
+}
