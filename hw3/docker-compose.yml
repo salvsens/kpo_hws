@@ -1,0 +1,50 @@
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: docker/gateway.Dockerfile
+    environment:
+      HTTP_ADDR: "0.0.0.0:8080"
+      STORE_URL: http://store:8081
+      ANALYZE_URL: http://analyze:8082
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    depends_on:
+      store:
+        condition: service_healthy
+      analyze:
+        condition: service_healthy
+    networks:
+      - backend
+
+  store:
+    build:
+      context: .
+      dockerfile: docker/store.Dockerfile
+    environment:
+      HTTP_ADDR: "0.0.0.0:8081"
+      STORE_DIR: /data/store
+    volumes:
+      - artifacts:/data/store
+    networks:
+      - backend
+
+  analyze:
+    build:
+      context: .
+      dockerfile: docker/analyze.Dockerfile
+    environment:
+      HTTP_ADDR: "0.0.0.0:8082"
+      STORE_URL: http://store:8081
+      ANALYZE_DIR: /data/analyze
+    volumes:
+      - reports:/data/analyze
+    networks:
+      - backend
+
+networks:
+  backend:
+
+volumes:
+  artifacts:
+  reports:
